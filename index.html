@@ -45,11 +45,11 @@
         <div id="months-scroller">
             <table>
                 <thead>
-                    <tr><th>#</th><th data-i18n="month">Month</th><th data-i18n="inflation">Inflation %</th><th data-i18n="interest">Interest %/yr</th><th data-i18n="lost">Lost</th><th data-i18n="gained">Gained</th><th data-i18n="remaining">Remaining</th></tr>
+                    <tr><th>#</th><th data-i18n="month">Month</th><th data-i18n="inflation">Inflation %</th><th data-i18n="interest">Interest %/yr</th><th data-i18n="lost">Lost</th><th data-i18n="gained">Gained</th><th data-i18n="difference">Difference</th><th data-i18n="remaining">Remaining</th></tr>
                 </thead>
                 <tbody id="months"></tbody>
                 <tfoot>
-                    <tr><td id="month-count" colspan="2"></td><td id="inflation"></td><td></td><td class="lost"><div id="total"></div><div id="lost-share"></div></td><td class="gained"><div id="gained"></div><div id="gained-share"></div></td><td class="remaining"><div id="remaining"></div><div id="difference"></div></td></tr>
+                    <tr><td id="month-count" colspan="2"></td><td id="inflation"></td><td></td><td class="lost"><div id="total"></div><div id="lost-share"></div></td><td class="gained"><div id="gained"></div><div id="gained-share"></div></td><td id="difference-cell"><div id="difference"></div><div id="difference-share"></div></td><td class="remaining"><div id="remaining"></div></td></tr>
                 </tfoot>
             </table>
         </div>

@@ -31,7 +31,7 @@ body {
 
 main,
 .chart {
-    max-width: 800px;
+    max-width: 920px;
     margin: 0 auto;
     padding: 24px;
     background: var(--panel);
@@ -106,10 +106,10 @@ label select {
 }
 
 table {
-    /* The first four columns; the three amounts share the rest, each with room for the longest one. */
+    /* The first four columns; the four amounts share the rest, each with room for the longest one. */
     --fixed-columns: 312px;
     width: 100%;
-    min-width: calc(var(--fixed-columns) + 3 * (var(--amount-length) * 1ch + 10px));
+    min-width: calc(var(--fixed-columns) + 4 * (var(--amount-length) * 1ch + 10px));
     font-size: 15px;
     border-collapse: separate;
     border-spacing: 0;
@@ -192,6 +192,7 @@ th:nth-child(2),
 th:nth-child(n + 5),
 .lost,
 .gained,
+.difference,
 .remaining {
     text-align: right;
 }
@@ -201,6 +202,7 @@ th:nth-child(n + 5),
 }
 
 .gained,
+.difference,
 .remaining {
     font-variant-numeric: tabular-nums;
 }

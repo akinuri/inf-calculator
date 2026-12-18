@@ -19,6 +19,7 @@ const TEXTS = {
         interest: "Interest %/yr",
         gained: "Gained",
         lost: "Lost",
+        difference: "Difference",
         remaining: "Remaining",
         actionCount: "Number of months",
         fill: "Fill in Turkey's official rates",
@@ -45,6 +46,7 @@ const TEXTS = {
         interest: "Yıllık faiz %",
         gained: "Kazanç",
         lost: "Kayıp",
+        difference: "Fark",
         remaining: "Kalan",
         actionCount: "Ay sayısı",
         fill: "Türkiye'nin resmî oranlarını doldur",
@@ -68,7 +70,9 @@ const totalText = /** @type {HTMLElement} */ (document.getElementById("total"));
 const gainedText = /** @type {HTMLElement} */ (document.getElementById("gained"));
 const gainedShareText = /** @type {HTMLElement} */ (document.getElementById("gained-share"));
 const remainingText = /** @type {HTMLElement} */ (document.getElementById("remaining"));
+const differenceCell = /** @type {HTMLTableCellElement} */ (document.getElementById("difference-cell"));
 const differenceText = /** @type {HTMLElement} */ (document.getElementById("difference"));
+const differenceShareText = /** @type {HTMLElement} */ (document.getElementById("difference-share"));
 const lostShareText = /** @type {HTMLElement} */ (document.getElementById("lost-share"));
 const inflationText = /** @type {HTMLElement} */ (document.getElementById("inflation"));
 const monthsBody = /** @type {HTMLTableSectionElement} */ (document.getElementById("months"));
@@ -184,6 +188,14 @@ function readInput(row, kind) {
     return input.validity.valid ? Number(input.value) : 0;
 }
 
+/** @param {number} difference */
+function differenceClass(difference) {
+    if (difference === 0) {
+        return "difference";
+    }
+    return difference < 0 ? "difference lost" : "difference gained";
+}
+
 /** One row per month, from the starting month to the end month. */
 function renderMonths() {
     const monthName = new Intl.DateTimeFormat(locale(), { month: "short" });
@@ -203,6 +215,7 @@ function renderMonths() {
         row.insertCell().append(createInput("interest", key, `${TEXTS[language].interest}, ${name}`));
         row.insertCell().className = "lost";
         row.insertCell().className = "gained";
+        row.insertCell();
         row.insertCell().className = "remaining";
         rows.push(row);
     }
@@ -263,7 +276,9 @@ function moneyFormat(options) {
  */
 function calculate() {
     const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
+    const signedPercent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
     const money = moneyFormat();
+    const signedMoney = moneyFormat({ signDisplay: "exceptZero" });
     const amount = Number(state.amount);
     let worth = amount;
     let prices = 1;
@@ -278,7 +293,9 @@ function calculate() {
         const lost = worth + gained - next;
         row.cells[4].textContent = money.format(lost);
         row.cells[5].textContent = money.format(gained);
-        row.cells[6].textContent = money.format(next);
+        row.cells[6].textContent = signedMoney.format(next - worth);
+        row.cells[6].className = differenceClass(next - worth);
+        row.cells[7].textContent = money.format(next);
         prices *= rise;
         totalGained += gained;
         totalLost += lost;
@@ -289,15 +306,14 @@ function calculate() {
     totalText.textContent = money.format(totalLost);
     gainedText.textContent = money.format(totalGained);
     remainingText.textContent = money.format(worth);
-    // With only inflation or only interest, it would repeat the lost or gained total.
     const difference = worth - amount;
-    differenceText.textContent = totalLost !== 0 && totalGained !== 0 ? moneyFormat({ signDisplay: "exceptZero" }).format(difference) : "";
-    differenceText.className = difference < 0 ? "lost" : "gained";
+    differenceCell.className = differenceClass(difference);
+    differenceText.textContent = signedMoney.format(difference);
+    differenceShareText.textContent = signedPercent.format(amount > 0 ? difference / amount : 0);
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
     gainedShareText.textContent = percent.format(amount > 0 ? totalGained / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
-    const amounts = [...document.querySelectorAll("td.lost, td.gained, td.remaining, td.lost div, td.gained div, td.remaining div")]
-        .filter((element) => element.childElementCount === 0);
+    const amounts = [...document.querySelectorAll("tbody td:nth-child(n + 5), tfoot td div")];
     const longest = Math.max(...amounts.map((element) => element.textContent?.length ?? 0));
     monthsScroller.style.setProperty("--amount-length", String(longest));
     renderChart();
