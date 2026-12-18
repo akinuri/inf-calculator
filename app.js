@@ -1,5 +1,44 @@
 "use strict";
 
+const LANGUAGE_KEY = "inf-calculator-language";
+
+const TEXTS = {
+    en: {
+        title: "Inflation loss calculator",
+        darkMode: "Dark mode",
+        amount: "Amount",
+        currency: "Currency",
+        start: "Starting month",
+        month: "Month",
+        inflation: "Inflation %",
+        lost: "Lost",
+        remaining: "Remaining",
+        actionCount: "Number of months",
+        /** @param {number} n */
+        months: (n) => (n === 1 ? "1 month" : `${n} months`),
+        /** @param {number} n */
+        add: (n) => (n === 1 ? "Add month" : "Add months"),
+        /** @param {number} n */
+        remove: (n) => (n === 1 ? "Remove month" : "Remove months"),
+    },
+    tr: {
+        title: "Enflasyon kaybı hesabı",
+        darkMode: "Koyu tema",
+        amount: "Tutar",
+        currency: "Para birimi",
+        start: "Başlangıç ayı",
+        month: "Ay",
+        inflation: "Enflasyon %",
+        lost: "Kayıp",
+        remaining: "Kalan",
+        actionCount: "Ay sayısı",
+        /** @param {number} n */
+        months: (n) => `${n} ay`,
+        add: () => "Ay ekle",
+        remove: () => "Ay çıkar",
+    },
+};
+
 const amountInput = /** @type {HTMLInputElement} */ (document.getElementById("amount"));
 const currencySelect = /** @type {HTMLSelectElement} */ (document.getElementById("currency"));
 const startInput = /** @type {HTMLInputElement} */ (document.getElementById("start"));
@@ -13,9 +52,7 @@ const monthsScroller = /** @type {HTMLDivElement} */ (document.getElementById("m
 const actionCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("action-count"));
 const addMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("add-month"));
 const removeMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("remove-month"));
-
-const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
-const monthName = new Intl.DateTimeFormat(undefined, { month: "short" });
+const languageButton = /** @type {HTMLButtonElement} */ (document.getElementById("language"));
 
 const now = new Date();
 
@@ -28,6 +65,51 @@ const state = {
     rates: {},
 };
 
+let language = loadLanguage();
+
+/** The chosen language, or else the browser's. @returns {"en" | "tr"} */
+function loadLanguage() {
+    let saved = null;
+    try {
+        saved = localStorage.getItem(LANGUAGE_KEY);
+    } catch {
+        // Storage unavailable: use the browser's language.
+    }
+    if (saved === "en" || saved === "tr") {
+        return saved;
+    }
+    return navigator.language.startsWith("tr") ? "tr" : "en";
+}
+
+/** For numbers and month names. Keeps the browser's own kind of English. */
+function locale() {
+    return navigator.languages.find((tag) => tag.startsWith(language)) ?? language;
+}
+
+/** Puts the whole page in the current language. */
+function renderTexts() {
+    const texts = TEXTS[language];
+    document.documentElement.lang = language;
+    document.title = texts.title;
+    for (const element of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-i18n]"))) {
+        element.textContent = texts[element.dataset.i18n];
+    }
+    for (const element of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-i18n-label]"))) {
+        element.setAttribute("aria-label", texts[element.dataset.i18nLabel]);
+    }
+    // The button names the language it switches to.
+    languageButton.textContent = language === "tr" ? "EN" : "TR";
+    languageButton.setAttribute("aria-label", language === "tr" ? "English" : "Türkçe");
+    renderActionTexts();
+    renderMonths();
+}
+
+function renderActionTexts() {
+    const count = Number(actionCountSelect.value);
+    addMonthButton.textContent = TEXTS[language].add(count);
+    removeMonthButton.textContent = TEXTS[language].remove(count);
+}
+
 /**
  * @param {number} year
  * @param {number} month 0-based
@@ -38,6 +120,7 @@ function toKey(year, month) {
 
 /** One row per month, from the starting month to the end month. */
 function renderMonths() {
+    const monthName = new Intl.DateTimeFormat(locale(), { month: "short" });
     const [startYear, startMonth] = state.start.split("-").map(Number);
     const rows = [];
     for (let date = new Date(startYear, startMonth - 1); ; date.setMonth(date.getMonth() + 1)) {
@@ -54,7 +137,7 @@ function renderMonths() {
         input.autocomplete = "off";
         input.value = state.rates[key] ?? "";
         input.dataset.month = key;
-        input.setAttribute("aria-label", `Inflation % for ${name}`);
+        input.setAttribute("aria-label", `${TEXTS[language].inflation}, ${name}`);
 
         const row = document.createElement("tr");
         row.insertCell().textContent = String(rows.length + 1);
@@ -71,7 +154,8 @@ function renderMonths() {
 
 /** The money stays the same while prices rise, so each month's loss is the drop in what it can buy. */
 function calculate() {
-    const money = new Intl.NumberFormat(undefined, {
+    const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
+    const money = new Intl.NumberFormat(locale(), {
         style: "currency",
         currency: state.currency,
         currencyDisplay: "narrowSymbol",
@@ -88,8 +172,7 @@ function calculate() {
         row.cells[4].textContent = money.format(next);
         worth = next;
     }
-    const count = monthsBody.rows.length;
-    monthCountText.textContent = count === 1 ? "1 month" : `${count} months`;
+    monthCountText.textContent = TEXTS[language].months(monthsBody.rows.length);
     totalText.textContent = money.format(amount - worth);
     remainingText.textContent = money.format(worth);
     lostShareText.textContent = percent.format(1 - 1 / prices);
@@ -100,7 +183,7 @@ amountInput.value = state.amount;
 currencySelect.value = state.currency;
 startInput.max = toKey(now.getFullYear(), now.getMonth());
 startInput.value = state.start;
-renderMonths();
+renderTexts();
 
 amountInput.addEventListener("input", () => {
     state.amount = amountInput.value;
@@ -123,11 +206,7 @@ startInput.addEventListener("input", () => {
     }
 });
 
-actionCountSelect.addEventListener("change", () => {
-    const noun = actionCountSelect.value === "1" ? "month" : "months";
-    addMonthButton.textContent = `Add ${noun}`;
-    removeMonthButton.textContent = `Remove ${noun}`;
-});
+actionCountSelect.addEventListener("change", renderActionTexts);
 
 addMonthButton.addEventListener("click", () => {
     const [year, month] = state.end.split("-").map(Number);
@@ -183,6 +262,16 @@ monthsBody.addEventListener("wheel", (event) => {
     input.value = String(Math.max(-99, Number(value.toFixed(2))));
     input.dispatchEvent(new Event("input", { bubbles: true }));
 }, { passive: false });
+
+languageButton.addEventListener("click", () => {
+    language = language === "tr" ? "en" : "tr";
+    renderTexts();
+    try {
+        localStorage.setItem(LANGUAGE_KEY, language);
+    } catch {
+        // Storage unavailable: the language just won't be remembered.
+    }
+});
 
 const themeButton = /** @type {HTMLButtonElement} */ (document.getElementById("theme"));
 const root = document.documentElement;
