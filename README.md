@@ -7,7 +7,7 @@ See how much buying power your money loses to inflation, month by month.
 - Or fill in Turkey's official rates, from 2005 on
 - Enter a yearly deposit interest rate to see how much of the loss it makes up for
 - Add future months to see what's ahead
-- A chart of what's lost and what remains
+- A chart of how each month goes, from what you start with to what you end with
 - ₺, $, €, £
 - English and Turkish, light and dark
 

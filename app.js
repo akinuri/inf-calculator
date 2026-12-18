@@ -1,8 +1,8 @@
 "use strict";
 
 const CHART_COLORS = {
-    light: { lost: "#c9433a", remaining: "#2a78d6", text: "#5c6470", line: "#d5d9df" },
-    dark: { lost: "#d95a50", remaining: "#3987e5", text: "#a0a8b4", line: "#3d434d" },
+    light: { rest: "#2a78d6", gained: "#3aa655", lost: "#b3372f", text: "#5c6470", line: "#d5d9df" },
+    dark: { rest: "#3987e5", gained: "#45b565", lost: "#d04f45", text: "#a0a8b4", line: "#3d434d" },
 };
 
 const LANGUAGE_KEY = "inf-calculator-language";
@@ -22,8 +22,10 @@ const TEXTS = {
         remaining: "Remaining",
         actionCount: "Number of months",
         fill: "Fill in Turkey's official rates",
-        lostSoFar: "Lost so far",
-        chart: "Lost and remaining amount by month",
+        chart: "Remaining, gained and lost amount by month",
+        chartRest: "Remaining without interest",
+        monthStart: "Start",
+        monthEnd: "End",
         confirmFill: "Replace the rates you entered with the official ones?",
         /** @param {number} n */
         months: (n) => (n === 1 ? "1 month" : `${n} months`),
@@ -46,8 +48,10 @@ const TEXTS = {
         remaining: "Kalan",
         actionCount: "Ay sayısı",
         fill: "Türkiye'nin resmî oranlarını doldur",
-        lostSoFar: "Toplam kayıp",
-        chart: "Aylara göre kayıp ve kalan tutar",
+        chart: "Aylara göre kalan, kazanç ve kayıp",
+        chartRest: "Faiz hariç kalan",
+        monthStart: "Ay başı",
+        monthEnd: "Ay sonu",
         confirmFill: "Girdiğiniz oranlar resmî oranlarla değiştirilsin mi?",
         /** @param {number} n */
         months: (n) => `${n} ay`,
@@ -88,6 +92,13 @@ const state = {
 };
 
 let language = loadLanguage();
+
+/**
+ * @typedef {{ name: string, start: number, gained: number, lost: number, end: number }} Month
+ * What the chart shows. Each month starts with what the one before ended with.
+ * @type {Month[]}
+ */
+let chartMonths = [];
 
 /** The chosen language, or else the browser's. @returns {"en" | "tr"} */
 function loadLanguage() {
@@ -224,8 +235,7 @@ function calculate() {
     let prices = 1;
     let totalGained = 0;
     let totalLost = 0;
-    /** @type {{ name: string, worth: number, lost: number }[]} */
-    const months = [];
+    chartMonths = [];
     for (const row of monthsBody.rows) {
         const rise = 1 + readInput(row, "rates") / 100;
         const monthlyInterest = (readInput(row, "interest") / 100 / 365) * 30;
@@ -238,8 +248,8 @@ function calculate() {
         prices *= rise;
         totalGained += gained;
         totalLost += lost;
+        chartMonths.push({ name: row.cells[1].textContent ?? "", start: worth, gained, lost, end: next });
         worth = next;
-        months.push({ name: row.cells[1].textContent ?? "", worth, lost: totalLost });
     }
     monthCountText.textContent = TEXTS[language].months(monthsBody.rows.length);
     totalText.textContent = money.format(totalLost);
@@ -247,29 +257,56 @@ function calculate() {
     remainingText.textContent = money.format(worth);
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
-    renderChart(months);
+    renderChart();
 }
 
+/** Points at the whole month under the pointer, through its end points. */
+Chart.Interaction.modes.month = (chart, event) => {
+    const month = Math.floor(chart.scales.x.getValueForPixel(event.x));
+    if (!chartMonths[month]) {
+        return [];
+    }
+    const index = month * 2 + 1;
+    return chart.getSortedVisibleDatasetMetas().map((meta) => ({ element: meta.data[index], datasetIndex: meta.index, index }));
+};
+
+// Each month is a slope from its start (left) to its end (right), so a month has two points.
+// The areas aren't stacked by Chart.js, which can't have two points in one place; each fills down to the one below.
 const chart = new Chart(chartCanvas, {
-    type: "bar",
+    type: "line",
     data: {
-        labels: [],
         datasets: [
-            { data: [], maxBarThickness: 40 },
-            { data: [], maxBarThickness: 40 },
+            { data: [], fill: "origin" },
+            { data: [], fill: "-1" },
+            { data: [], fill: "-1" },
         ],
     },
     options: {
         animation: false,
         maintainAspectRatio: false,
-        // Point anywhere in a month's column to read it.
-        interaction: { mode: "index", intersect: false },
+        interaction: { mode: "month", intersect: false },
+        elements: {
+            line: { borderWidth: 0 },
+            point: { radius: 0, hoverRadius: 0 },
+        },
         scales: {
-            x: { stacked: true, grid: { display: false } },
-            y: {
-                stacked: true,
+            x: {
+                type: "linear",
+                min: 0,
+                // Lines between the months, over the areas.
+                grid: { z: 1 },
                 ticks: {
-                    maxTicksLimit: 6,
+                    stepSize: 1,
+                    maxTicksLimit: 1000,
+                    maxRotation: 0,
+                    autoSkipPadding: 12,
+                    align: "start",
+                    callback: (value) => chartMonths[Number(value)]?.name ?? "",
+                },
+            },
+            y: {
+                ticks: {
+                    maxTicksLimit: 8,
                     callback: (value) => moneyFormat({ notation: "compact", minimumFractionDigits: 0 }).format(Number(value)),
                 },
             },
@@ -277,35 +314,61 @@ const chart = new Chart(chartCanvas, {
         plugins: {
             tooltip: {
                 callbacks: {
-                    label: (item) => ` ${item.dataset.label}: ${moneyFormat().format(item.parsed.y)}`,
+                    title: ([item]) => monthOf(item).name,
+                    label: (item) => {
+                        const { start, gained, lost } = monthOf(item);
+                        const texts = TEXTS[language];
+                        const money = moneyFormat();
+                        return [
+                            ` ${texts.monthStart}: ${money.format(start)}`,
+                            ` ${texts.gained}: ${money.format(gained)}`,
+                            ` ${texts.lost}: ${money.format(lost)}`,
+                        ][item.datasetIndex];
+                    },
+                    footer: ([item]) => `${TEXTS[language].monthEnd}: ${moneyFormat().format(monthOf(item).end)}`,
                 },
             },
         },
     },
 });
 
-/**
- * One column per month: what remains, with what's been lost so far on top. Interest makes the columns taller.
- * @param {{ name: string, worth: number, lost: number }[]} months worth: what's left after that month
- */
-function renderChart(months) {
-    const [remaining, lost] = chart.data.datasets;
-    chart.data.labels = months.map(({ name }) => name);
-    remaining.label = TEXTS[language].remaining;
-    remaining.data = months.map(({ worth }) => worth);
-    lost.label = TEXTS[language].lostSoFar;
-    lost.data = months.map((month) => month.lost);
+/** @param {{ dataIndex: number }} item */
+function monthOf(item) {
+    return chartMonths[Math.floor(item.dataIndex / 2)];
+}
+
+/** Over each month the interest (green) grows on top of the money while the loss (red) eats into it. */
+function renderChart() {
+    const texts = TEXTS[language];
+    const [rest, gained, lost] = chart.data.datasets;
+    /** @param {(month: Month) => number} end the area's top at the end of the month */
+    const slopes = (end) => chartMonths.flatMap((month, i) => [{ x: i, y: month.start }, { x: i + 1, y: end(month) }]);
+    rest.label = texts.chartRest;
+    rest.data = slopes((month) => month.end - month.gained);
+    gained.label = texts.gained;
+    gained.data = slopes((month) => month.end);
+    lost.label = texts.lost;
+    // Falling prices make the loss negative; that gain is already in what remains.
+    lost.data = slopes((month) => month.end + Math.max(0, month.lost));
+
+    // A month changes only a few percent, so leave out most of what doesn't change.
+    const low = Math.min(...rest.data.map(({ y }) => y));
+    const high = Math.max(...lost.data.map(({ y }) => y));
+    chart.options.scales.y.suggestedMin = high > low ? Math.max(0, low - (high - low) / 2) : 0;
+    chart.options.scales.x.max = chartMonths.length;
     colorChart();
 }
 
 function colorChart() {
     const colors = CHART_COLORS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
-    const [remaining, lost] = chart.data.datasets;
-    remaining.backgroundColor = colors.remaining;
+    const [rest, gained, lost] = chart.data.datasets;
+    rest.backgroundColor = colors.rest;
+    gained.backgroundColor = colors.gained;
     lost.backgroundColor = colors.lost;
     chart.options.color = colors.text;
     chart.options.scales.x.ticks.color = colors.text;
     chart.options.scales.y.ticks.color = colors.text;
+    chart.options.scales.x.grid.color = colors.line;
     chart.options.scales.y.grid.color = colors.line;
     chart.update();
 }
