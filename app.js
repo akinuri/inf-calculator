@@ -83,6 +83,7 @@ const languageButton = /** @type {HTMLButtonElement} */ (document.getElementById
 const now = new Date();
 
 const state = {
+    /** Plain digits with a "." for decimals, or empty. */
     amount: "100000",
     currency: "TRY",
     start: toKey(now.getFullYear(), 0),
@@ -136,6 +137,7 @@ function renderTexts() {
     languageButton.textContent = language === "tr" ? "EN" : "TR";
     languageButton.setAttribute("aria-label", language === "tr" ? "English" : "Türkçe");
     renderActionTexts();
+    renderAmount();
     renderMonths();
 }
 
@@ -215,6 +217,36 @@ function officialMonths() {
     return Object.keys(TURKEY_INFLATION).filter((key) => key >= state.start && key <= state.end);
 }
 
+/**
+ * Reads a typed or pasted amount into plain digits, with "." for decimals.
+ * @param {string} text e.g. "100.000,50"
+ */
+function parseAmount(text) {
+    const clean = text.replace(/[^\d.,]/g, "");
+    const last = Math.max(clean.lastIndexOf("."), clean.lastIndexOf(","));
+    if (last === -1) {
+        return clean;
+    }
+    // A lone "1.500" is 1500 in Turkish but 1.5 in English; "1.500.000" can only be thousands.
+    const separator = clean[last];
+    const group = new Intl.NumberFormat(locale()).formatToParts(100000).find(({ type }) => type === "group")?.value;
+    const isGrouped = new RegExp(`^\\d{1,3}(\\${separator}\\d{3})+$`).test(clean);
+    if (isGrouped && (separator === group || clean.indexOf(separator) !== last)) {
+        return clean.replace(/\D/g, "");
+    }
+    const digits = clean.slice(0, last).replace(/\D/g, "");
+    return `${digits || "0"}.${clean.slice(last + 1)}`;
+}
+
+/** Shows the amount with thousands separators, or without them while it's being edited. */
+function renderAmount() {
+    const format = new Intl.NumberFormat(locale(), {
+        useGrouping: document.activeElement !== amountInput,
+        maximumFractionDigits: 10,
+    });
+    amountInput.value = state.amount === "" ? "" : format.format(Number(state.amount));
+}
+
 /** @param {Intl.NumberFormatOptions} [options] */
 function moneyFormat(options) {
     return new Intl.NumberFormat(locale(), {
@@ -232,7 +264,7 @@ function moneyFormat(options) {
 function calculate() {
     const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
     const money = moneyFormat();
-    const amount = Math.max(0, Number(state.amount));
+    const amount = Number(state.amount);
     let worth = amount;
     let prices = 1;
     let totalGained = 0;
@@ -380,16 +412,17 @@ function colorChart() {
     chart.update();
 }
 
-amountInput.value = state.amount;
 currencySelect.value = state.currency;
 startInput.max = toKey(now.getFullYear(), now.getMonth());
 startInput.value = state.start;
 renderTexts();
 
 amountInput.addEventListener("input", () => {
-    state.amount = amountInput.value;
+    state.amount = parseAmount(amountInput.value);
     calculate();
 });
+amountInput.addEventListener("focus", renderAmount);
+amountInput.addEventListener("blur", renderAmount);
 
 currencySelect.addEventListener("change", () => {
     state.currency = currencySelect.value;
