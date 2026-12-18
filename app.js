@@ -14,6 +14,8 @@ const TEXTS = {
         lost: "Lost",
         remaining: "Remaining",
         actionCount: "Number of months",
+        fill: "Fill in Turkey's official rates",
+        confirmFill: "Replace the rates you entered with the official ones?",
         /** @param {number} n */
         months: (n) => (n === 1 ? "1 month" : `${n} months`),
         /** @param {number} n */
@@ -32,6 +34,8 @@ const TEXTS = {
         lost: "Kayıp",
         remaining: "Kalan",
         actionCount: "Ay sayısı",
+        fill: "Türkiye'nin resmî oranlarını doldur",
+        confirmFill: "Girdiğiniz oranlar resmî oranlarla değiştirilsin mi?",
         /** @param {number} n */
         months: (n) => `${n} ay`,
         add: () => "Ay ekle",
@@ -52,6 +56,7 @@ const monthsScroller = /** @type {HTMLDivElement} */ (document.getElementById("m
 const actionCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("action-count"));
 const addMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("add-month"));
 const removeMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("remove-month"));
+const fillButton = /** @type {HTMLButtonElement} */ (document.getElementById("fill"));
 const languageButton = /** @type {HTMLButtonElement} */ (document.getElementById("language"));
 
 const now = new Date();
@@ -149,7 +154,13 @@ function renderMonths() {
     }
     monthsBody.replaceChildren(...rows);
     removeMonthButton.disabled = rows.length === 1;
+    fillButton.disabled = officialMonths().length === 0;
     calculate();
+}
+
+/** The shown months that have an official rate. The newest ones may not be published yet. */
+function officialMonths() {
+    return Object.keys(TURKEY_INFLATION).filter((key) => key >= state.start && key <= state.end);
 }
 
 /** The money stays the same while prices rise, so each month's loss is the drop in what it can buy. */
@@ -229,6 +240,18 @@ removeMonthButton.addEventListener("click", () => {
     state.end = end < state.start ? state.start : end;
     renderMonths();
     monthsScroller.scrollTop = monthsScroller.scrollHeight;
+});
+
+fillButton.addEventListener("click", () => {
+    const months = officialMonths();
+    const replaces = months.some((key) => state.rates[key] && Number(state.rates[key]) !== TURKEY_INFLATION[key]);
+    if (replaces && !confirm(TEXTS[language].confirmFill)) {
+        return;
+    }
+    for (const key of months) {
+        state.rates[key] = String(TURKEY_INFLATION[key]);
+    }
+    renderMonths();
 });
 
 monthsBody.addEventListener("input", (event) => {

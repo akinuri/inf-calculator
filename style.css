@@ -175,11 +175,16 @@ td input {
     font-size: 15px;
 }
 
+#fill {
+    width: 100%;
+    margin-top: 12px;
+}
+
 .month-actions {
     display: grid;
     grid-template-columns: 60px 1fr 1fr;
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 8px;
 }
 
 .month-actions select {
@@ -221,7 +226,7 @@ button {
     display: none;
 }
 
-button:hover {
+button:enabled:hover {
     border-color: var(--muted);
 }
 
@@ -283,7 +288,7 @@ button:disabled {
     }
 
     th:first-child {
-        width: 20px;
+        width: 25px;
     }
 
     th:nth-child(2) {

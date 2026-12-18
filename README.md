@@ -4,6 +4,7 @@ See how much buying power your money loses to inflation, month by month.
 
 - Enter an amount, a starting month and each month's inflation rate
 - The first month's rate is copied to the months below; change any of them after
+- Or fill in Turkey's official rates, from 2005 on
 - Add future months to see what's ahead
 - ₺, $, €, £
 - English and Turkish, light and dark
@@ -11,6 +12,17 @@ See how much buying power your money loses to inflation, month by month.
 ## Setup
 
 None. Download the files and open `index.html` in a browser.
+
+## Updating the official rates
+
+New figures come out early each month. To fetch them (needs [Node.js](https://nodejs.org)):
+
+```
+node scrape-inflation.mjs
+```
+
+The data is TÜİK's consumer inflation, taken from the
+[central bank's table](https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari).
 
 ## How it's calculated
 
