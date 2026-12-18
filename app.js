@@ -66,6 +66,7 @@ const startInput = /** @type {HTMLInputElement} */ (document.getElementById("sta
 const monthCountText = /** @type {HTMLElement} */ (document.getElementById("month-count"));
 const totalText = /** @type {HTMLElement} */ (document.getElementById("total"));
 const gainedText = /** @type {HTMLElement} */ (document.getElementById("gained"));
+const gainedShareText = /** @type {HTMLElement} */ (document.getElementById("gained-share"));
 const remainingText = /** @type {HTMLElement} */ (document.getElementById("remaining"));
 const lostShareText = /** @type {HTMLElement} */ (document.getElementById("lost-share"));
 const inflationText = /** @type {HTMLElement} */ (document.getElementById("inflation"));
@@ -256,6 +257,7 @@ function calculate() {
     gainedText.textContent = money.format(totalGained);
     remainingText.textContent = money.format(worth);
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
+    gainedShareText.textContent = percent.format(amount > 0 ? totalGained / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
     renderChart();
 }
