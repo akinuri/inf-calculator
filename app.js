@@ -68,6 +68,7 @@ const totalText = /** @type {HTMLElement} */ (document.getElementById("total"));
 const gainedText = /** @type {HTMLElement} */ (document.getElementById("gained"));
 const gainedShareText = /** @type {HTMLElement} */ (document.getElementById("gained-share"));
 const remainingText = /** @type {HTMLElement} */ (document.getElementById("remaining"));
+const differenceText = /** @type {HTMLElement} */ (document.getElementById("difference"));
 const lostShareText = /** @type {HTMLElement} */ (document.getElementById("lost-share"));
 const inflationText = /** @type {HTMLElement} */ (document.getElementById("inflation"));
 const monthsBody = /** @type {HTMLTableSectionElement} */ (document.getElementById("months"));
@@ -256,6 +257,10 @@ function calculate() {
     totalText.textContent = money.format(totalLost);
     gainedText.textContent = money.format(totalGained);
     remainingText.textContent = money.format(worth);
+    // With only inflation or only interest, it would repeat the lost or gained total.
+    const difference = worth - amount;
+    differenceText.textContent = totalLost !== 0 && totalGained !== 0 ? moneyFormat({ signDisplay: "exceptZero" }).format(difference) : "";
+    differenceText.className = difference < 0 ? "lost" : "gained";
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
     gainedShareText.textContent = percent.format(amount > 0 ? totalGained / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
