@@ -5,6 +5,7 @@ See how much buying power your money loses to inflation, month by month.
 - Enter an amount, a starting month and each month's inflation rate
 - The first month's rate is copied to the months below; change any of them after
 - Or fill in Turkey's official rates, from 2005 on
+- Enter a yearly deposit interest rate to see how much of the loss it makes up for
 - Add future months to see what's ahead
 - A chart of what's lost and what remains
 - ₺, $, €, £
@@ -29,6 +30,11 @@ The data is TÜİK's consumer inflation, taken from the
 
 Losses compound: with 3% inflation, 100,000 is worth 100,000 / 1.03 = 97,087.38 after one month, and the next month
 starts from there.
+
+Interest is entered yearly and paid monthly: 35% gives 35 / 365 × 30 = 2.88% a month. It's added before that month's
+inflation is taken off. Enter the rate after tax to see what you'd really keep.
+
+All amounts are in the starting month's prices.
 
 ## Screenshot
 

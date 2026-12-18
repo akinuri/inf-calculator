@@ -31,7 +31,7 @@ body {
 
 main,
 .chart {
-    max-width: 520px;
+    max-width: 700px;
     margin: 0 auto;
     padding: 24px;
     background: var(--panel);
@@ -100,13 +100,14 @@ label select {
     /* Keeps focused fields clear of the pinned header and footer. */
     scroll-padding: 48px 0 56px;
     padding-right: 10px;
-    overflow-y: auto;
+    overflow: auto;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
 }
 
 table {
     width: 100%;
+    min-width: 580px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
@@ -125,6 +126,7 @@ th {
     z-index: 1;
     border-bottom: 1px solid var(--line);
     background: var(--panel);
+    vertical-align: bottom;
 }
 
 th:first-child {
@@ -151,16 +153,39 @@ tfoot td {
     font-variant-numeric: tabular-nums;
 }
 
+/* The month stays in view when the table scrolls sideways. */
+th:nth-child(2),
+tbody td:nth-child(2),
+#month-count {
+    left: 0;
+}
+
+tbody td:nth-child(2) {
+    position: sticky;
+    background: var(--panel);
+}
+
+th:nth-child(2),
+#month-count {
+    z-index: 2;
+}
+
 #month-count {
     color: var(--text);
 }
 
-th:nth-child(n + 4),
+th:nth-child(n + 5),
 .lost,
+.gained,
 .remaining {
     text-align: right;
 }
 
+.gained {
+    color: var(--gain);
+}
+
+.gained,
 .remaining {
     font-variant-numeric: tabular-nums;
 }
@@ -170,6 +195,7 @@ td {
 }
 
 td input {
+    width: calc(100% - 8px);
     max-width: 90px;
     height: 28px;
     border-radius: 6px;
@@ -299,8 +325,8 @@ footer a:hover {
         font-size: 13px;
     }
 
-    th {
-        vertical-align: bottom;
+    table {
+        min-width: 430px;
     }
 
     h1 {
@@ -324,7 +350,8 @@ footer a:hover {
         width: 64px;
     }
 
-    th:nth-child(3) {
+    th:nth-child(3),
+    th:nth-child(4) {
         width: 60px;
     }
 
