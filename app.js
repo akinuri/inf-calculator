@@ -1,8 +1,8 @@
 "use strict";
 
 const CHART_COLORS = {
-    light: { rest: "#2a78d6", gained: "#3aa655", lost: "#b3372f", text: "#5c6470", line: "#d5d9df" },
-    dark: { rest: "#3987e5", gained: "#45b565", lost: "#d04f45", text: "#a0a8b4", line: "#3d434d" },
+    light: { rest: "#2a78d6", gained: "#3aa655", spent: "#8e5bd0", lost: "#b3372f", text: "#5c6470", line: "#d5d9df" },
+    dark: { rest: "#3987e5", gained: "#45b565", spent: "#8e5bd0", lost: "#d04f45", text: "#a0a8b4", line: "#3d434d" },
 };
 
 const LANGUAGE_KEY = "inf-calculator-language";
@@ -20,10 +20,11 @@ const TEXTS = {
         gained: "Gained",
         lost: "Lost",
         difference: "Difference",
+        spent: "Spent",
         remaining: "Remaining",
         actionCount: "Number of months",
         fill: "Fill in Turkey's official rates",
-        chart: "Remaining, gained and lost amount by month",
+        chart: "Remaining, gained, spent and lost amount by month",
         chartRest: "Remaining without interest",
         monthStart: "Start",
         monthEnd: "End",
@@ -47,10 +48,11 @@ const TEXTS = {
         gained: "Kazanç",
         lost: "Kayıp",
         difference: "Fark",
+        spent: "Harcama",
         remaining: "Kalan",
         actionCount: "Ay sayısı",
         fill: "Türkiye'nin resmî oranlarını doldur",
-        chart: "Aylara göre kalan, kazanç ve kayıp",
+        chart: "Aylara göre kalan, kazanç, harcama ve kayıp",
         chartRest: "Faiz hariç kalan",
         monthStart: "Ay başı",
         monthEnd: "Ay sonu",
@@ -69,6 +71,8 @@ const monthCountText = /** @type {HTMLElement} */ (document.getElementById("mont
 const totalText = /** @type {HTMLElement} */ (document.getElementById("total"));
 const gainedText = /** @type {HTMLElement} */ (document.getElementById("gained"));
 const gainedShareText = /** @type {HTMLElement} */ (document.getElementById("gained-share"));
+const spentText = /** @type {HTMLElement} */ (document.getElementById("spent"));
+const spentShareText = /** @type {HTMLElement} */ (document.getElementById("spent-share"));
 const remainingText = /** @type {HTMLElement} */ (document.getElementById("remaining"));
 const differenceCell = /** @type {HTMLTableCellElement} */ (document.getElementById("difference-cell"));
 const differenceText = /** @type {HTMLElement} */ (document.getElementById("difference"));
@@ -96,12 +100,14 @@ const state = {
     rates: {},
     /** Yearly deposit interest as typed, by month. Works like rates. @type {Record<string, string>} */
     interest: {},
+    /** Amount spent each month, in that month's money, as typed. Works like rates. @type {Record<string, string>} */
+    spending: {},
 };
 
 let language = loadLanguage();
 
 /**
- * @typedef {{ name: string, start: number, gained: number, lost: number, end: number }} Month
+ * @typedef {{ name: string, start: number, gained: number, spent: number, lost: number, end: number }} Month
  * What the chart shows. Each month starts with what the one before ended with.
  * @type {Month[]}
  */
@@ -160,17 +166,19 @@ function toKey(year, month) {
 }
 
 /**
- * @param {"rates" | "interest"} kind which of the state's values it edits
+ * @param {"rates" | "interest" | "spending"} kind which of the state's values it edits
  * @param {string} key
  * @param {string} label
  */
 function createInput(kind, key, label) {
     const input = document.createElement("input");
-    input.type = "number";
-    input.min = kind === "interest" ? "0" : "-99";
+    input.type = kind === "spending" ? "text" : "number";
+    input.inputMode = "decimal";
+    input.min = kind === "rates" ? "-99" : "0";
     input.step = "any";
     input.autocomplete = "off";
-    input.value = state[kind][key] ?? "";
+    const value = state[kind][key] ?? "";
+    input.value = kind === "spending" ? formatAmount(value) : value;
     input.className = kind;
     input.dataset.kind = kind;
     input.dataset.month = key;
@@ -181,10 +189,13 @@ function createInput(kind, key, label) {
 /**
  * The number typed in a row, or 0 if it's empty or out of range.
  * @param {HTMLTableRowElement} row
- * @param {"rates" | "interest"} kind
+ * @param {"rates" | "interest" | "spending"} kind
  */
 function readInput(row, kind) {
     const input = /** @type {HTMLInputElement} */ (row.querySelector(`.${kind}`));
+    if (kind === "spending") {
+        return Number(state.spending[input.dataset.month] ?? 0);
+    }
     return input.validity.valid ? Number(input.value) : 0;
 }
 
@@ -216,6 +227,9 @@ function renderMonths() {
         row.insertCell().className = "lost";
         row.insertCell().className = "gained";
         row.insertCell();
+        const spentCell = row.insertCell();
+        spentCell.className = "spent";
+        spentCell.append(createInput("spending", key, `${TEXTS[language].spent}, ${name}`));
         row.insertCell().className = "remaining";
         rows.push(row);
     }
@@ -251,13 +265,17 @@ function parseAmount(text) {
     return `${digits || "0"}.${clean.slice(last + 1)}`;
 }
 
-/** Shows the amount with thousands separators, or without them while it's being edited. */
+/**
+ * An amount as shown in a field: with thousands separators, or without them while it's being edited.
+ * @param {string} amount plain digits
+ */
+function formatAmount(amount, editing = false) {
+    const format = new Intl.NumberFormat(locale(), { useGrouping: !editing, maximumFractionDigits: 10 });
+    return amount === "" ? "" : format.format(Number(amount));
+}
+
 function renderAmount() {
-    const format = new Intl.NumberFormat(locale(), {
-        useGrouping: document.activeElement !== amountInput,
-        maximumFractionDigits: 10,
-    });
-    amountInput.value = state.amount === "" ? "" : format.format(Number(state.amount));
+    amountInput.value = formatAmount(state.amount, document.activeElement === amountInput);
 }
 
 /** @param {Intl.NumberFormatOptions} [options] */
@@ -272,7 +290,7 @@ function moneyFormat(options) {
 
 /**
  * Each month the bank adds interest, then that month's inflation shrinks what it all can buy.
- * Everything is in the starting month's prices, so in every row: before + gained - lost = remaining.
+ * Everything is in the starting month's prices, so in every row: before + gained - lost - spent = remaining.
  */
 function calculate() {
     const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
@@ -284,32 +302,39 @@ function calculate() {
     let prices = 1;
     let totalGained = 0;
     let totalLost = 0;
+    let totalSpent = 0;
     chartMonths = [];
     for (const row of monthsBody.rows) {
         const rise = 1 + readInput(row, "rates") / 100;
         const monthlyInterest = (readInput(row, "interest") / 100 / 365) * 30;
         const gained = worth * monthlyInterest;
-        const next = (worth + gained) / rise;
-        const lost = worth + gained - next;
+        const kept = (worth + gained) / rise;
+        const lost = worth + gained - kept;
+        prices *= rise;
+        // Typed in that month's money, so it's converted too. Can't spend more than what's left.
+        const spent = Math.min(readInput(row, "spending") / prices, kept);
+        const next = kept - spent;
         row.cells[4].textContent = money.format(lost);
         row.cells[5].textContent = money.format(gained);
-        row.cells[6].textContent = signedMoney.format(next - worth);
-        row.cells[6].className = differenceClass(next - worth);
-        row.cells[7].textContent = money.format(next);
-        prices *= rise;
+        row.cells[6].textContent = signedMoney.format(kept - worth);
+        row.cells[6].className = differenceClass(kept - worth);
+        row.cells[8].textContent = money.format(next);
         totalGained += gained;
         totalLost += lost;
-        chartMonths.push({ name: row.cells[1].textContent ?? "", start: worth, gained, lost, end: next });
+        totalSpent += spent;
+        chartMonths.push({ name: row.cells[1].textContent ?? "", start: worth, gained, spent, lost, end: next });
         worth = next;
     }
     monthCountText.textContent = TEXTS[language].months(monthsBody.rows.length);
     totalText.textContent = money.format(totalLost);
     gainedText.textContent = money.format(totalGained);
     remainingText.textContent = money.format(worth);
-    const difference = worth - amount;
+    const difference = totalGained - totalLost;
     differenceCell.className = differenceClass(difference);
     differenceText.textContent = signedMoney.format(difference);
     differenceShareText.textContent = signedPercent.format(amount > 0 ? difference / amount : 0);
+    spentText.textContent = money.format(totalSpent);
+    spentShareText.textContent = percent.format(amount > 0 ? totalSpent / amount : 0);
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
     gainedShareText.textContent = percent.format(amount > 0 ? totalGained / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
@@ -336,6 +361,7 @@ const chart = new Chart(chartCanvas, {
     data: {
         datasets: [
             { data: [], fill: "origin" },
+            { data: [], fill: "-1" },
             { data: [], fill: "-1" },
             { data: [], fill: "-1" },
         ],
@@ -375,12 +401,13 @@ const chart = new Chart(chartCanvas, {
                 callbacks: {
                     title: ([item]) => monthOf(item).name,
                     label: (item) => {
-                        const { start, gained, lost } = monthOf(item);
+                        const { start, gained, spent, lost } = monthOf(item);
                         const texts = TEXTS[language];
                         const money = moneyFormat();
                         return [
                             ` ${texts.monthStart}: ${money.format(start)}`,
                             ` ${texts.gained}: ${money.format(gained)}`,
+                            ` ${texts.spent}: ${money.format(spent)}`,
                             ` ${texts.lost}: ${money.format(lost)}`,
                         ][item.datasetIndex];
                     },
@@ -396,19 +423,21 @@ function monthOf(item) {
     return chartMonths[Math.floor(item.dataIndex / 2)];
 }
 
-/** Over each month the interest (green) grows on top of the money while the loss (red) eats into it. */
+/** Over each month the interest (green) grows on top of the money while spending (purple) and the loss (red) eat into it. */
 function renderChart() {
     const texts = TEXTS[language];
-    const [rest, gained, lost] = chart.data.datasets;
+    const [rest, gained, spent, lost] = chart.data.datasets;
     /** @param {(month: Month) => number} end the area's top at the end of the month */
     const slopes = (end) => chartMonths.flatMap((month, i) => [{ x: i, y: month.start }, { x: i + 1, y: end(month) }]);
     rest.label = texts.chartRest;
-    rest.data = slopes((month) => month.end - month.gained);
+    rest.data = slopes((month) => Math.max(0, month.end - month.gained));
     gained.label = texts.gained;
     gained.data = slopes((month) => month.end);
+    spent.label = texts.spent;
+    spent.data = slopes((month) => month.end + month.spent);
     lost.label = texts.lost;
     // Falling prices make the loss negative; that gain is already in what remains.
-    lost.data = slopes((month) => month.end + Math.max(0, month.lost));
+    lost.data = slopes((month) => month.end + month.spent + Math.max(0, month.lost));
 
     // A month changes only a few percent, so leave out most of what doesn't change.
     const low = Math.min(...rest.data.map(({ y }) => y));
@@ -420,9 +449,10 @@ function renderChart() {
 
 function colorChart() {
     const colors = CHART_COLORS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
-    const [rest, gained, lost] = chart.data.datasets;
+    const [rest, gained, spent, lost] = chart.data.datasets;
     rest.backgroundColor = colors.rest;
     gained.backgroundColor = colors.gained;
+    spent.backgroundColor = colors.spent;
     lost.backgroundColor = colors.lost;
     chart.options.color = colors.text;
     chart.options.scales.x.ticks.color = colors.text;
@@ -470,6 +500,7 @@ addMonthButton.addEventListener("click", () => {
         // A removed month comes back with its values; a new one takes the top ones.
         state.rates[state.end] ??= state.rates[state.start] ?? "";
         state.interest[state.end] ??= state.interest[state.start] ?? "";
+        state.spending[state.end] ??= state.spending[state.start] ?? "";
     }
     renderMonths();
     monthsScroller.scrollTop = monthsScroller.scrollHeight;
@@ -499,34 +530,48 @@ fillButton.addEventListener("click", () => {
 
 monthsBody.addEventListener("input", (event) => {
     const input = /** @type {HTMLInputElement} */ (event.target);
+    const isAmount = input.dataset.kind === "spending";
     const values = state[input.dataset.kind];
-    values[input.dataset.month] = input.value;
+    const value = isAmount ? parseAmount(input.value) : input.value;
+    values[input.dataset.month] = value;
     const inputs = /** @type {NodeListOf<HTMLInputElement>} */ (monthsBody.querySelectorAll(`.${input.dataset.kind}`));
     if (input === inputs[0]) {
         // The top value is copied to every month below it.
         for (const other of [...inputs].slice(1)) {
-            other.value = input.value;
-            values[other.dataset.month] = input.value;
+            other.value = isAmount ? formatAmount(value) : value;
+            values[other.dataset.month] = value;
         }
         // Removed months too, so they don't come back with an outdated value.
         for (const key of Object.keys(values)) {
             if (key > state.end) {
-                values[key] = input.value;
+                values[key] = value;
             }
         }
     }
     calculate();
 });
 
-// The wheel nudges a focused field by 0.1; otherwise the page scrolls as usual.
+for (const type of ["focusin", "focusout"]) {
+    monthsBody.addEventListener(type, (event) => {
+        const input = /** @type {HTMLInputElement} */ (event.target);
+        if (input.dataset.kind === "spending") {
+            input.value = formatAmount(state.spending[input.dataset.month] ?? "", type === "focusin");
+        }
+    });
+}
+
+// The wheel nudges a focused rate by 0.1 and spending by 100; otherwise the page scrolls as usual.
 monthsBody.addEventListener("wheel", (event) => {
     const input = /** @type {HTMLElement} */ (event.target);
     if (!(input instanceof HTMLInputElement) || input !== document.activeElement || event.deltaY === 0) {
         return;
     }
     event.preventDefault();
-    const value = Number(input.value) - Math.sign(event.deltaY) * 0.1;
-    input.value = String(Math.max(Number(input.min), Number(value.toFixed(2))));
+    const isAmount = input.dataset.kind === "spending";
+    const current = Number(state[input.dataset.kind][input.dataset.month] ?? 0);
+    const value = current - Math.sign(event.deltaY) * (isAmount ? 100 : 0.1);
+    const next = String(Math.max(Number(input.min), Number(value.toFixed(2))));
+    input.value = isAmount ? formatAmount(next, true) : next;
     input.dispatchEvent(new Event("input", { bubbles: true }));
 }, { passive: false });
 

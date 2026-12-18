@@ -6,6 +6,7 @@ See how much buying power your money loses to inflation, month by month.
 - The first month's rate is copied to the months below; change any of them after
 - Or fill in Turkey's official rates, from 2005 on
 - Enter a yearly deposit interest rate to see how much of the loss it makes up for
+- Enter what you spend each month to see why interest isn't extra money: spend it and the loss is back
 - Add future months to see what's ahead
 - A chart of how each month goes, from what you start with to what you end with
 - ₺, $, €, £
@@ -34,7 +35,9 @@ starts from there.
 Interest is entered yearly and paid monthly: 35% gives 35 / 365 × 30 = 2.88% a month. It's added before that month's
 inflation is taken off. Enter the rate after tax to see what you'd really keep.
 
-All amounts are in the starting month's prices.
+Spending is taken off at the end of each month. You enter it in that month's money.
+
+All calculated amounts are in the starting month's prices, so 1,000 spent later takes off less than 1,000.
 
 ## Screenshot
 

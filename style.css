@@ -31,7 +31,7 @@ body {
 
 main,
 .chart {
-    max-width: 920px;
+    max-width: 1100px;
     margin: 0 auto;
     padding: 24px;
     background: var(--panel);
@@ -106,10 +106,10 @@ label select {
 }
 
 table {
-    /* The first four columns; the four amounts share the rest, each with room for the longest one. */
+    /* The first four columns; the five amounts share the rest, each with room for the longest one. */
     --fixed-columns: 312px;
     width: 100%;
-    min-width: calc(var(--fixed-columns) + 4 * (var(--amount-length) * 1ch + 10px));
+    min-width: calc(var(--fixed-columns) + 5 * (var(--amount-length) * 1ch + 10px));
     font-size: 15px;
     border-collapse: separate;
     border-spacing: 0;
@@ -193,6 +193,7 @@ th:nth-child(n + 5),
 .lost,
 .gained,
 .difference,
+.spent,
 .remaining {
     text-align: right;
 }
@@ -203,6 +204,7 @@ th:nth-child(n + 5),
 
 .gained,
 .difference,
+.spent,
 .remaining {
     font-variant-numeric: tabular-nums;
 }
@@ -296,7 +298,6 @@ button:disabled {
 }
 
 .chart {
-    max-width: 1100px;
     margin-top: 24px;
 }
 
@@ -376,5 +377,9 @@ footer a:hover {
     td input {
         max-width: 52px;
         padding: 0 6px;
+    }
+
+    .spent input {
+        max-width: 70px;
     }
 }
