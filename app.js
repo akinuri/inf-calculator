@@ -296,6 +296,10 @@ function calculate() {
     lostShareText.textContent = percent.format(amount > 0 ? totalLost / amount : 0);
     gainedShareText.textContent = percent.format(amount > 0 ? totalGained / amount : 0);
     inflationText.textContent = percent.format(prices - 1);
+    const amounts = [...document.querySelectorAll("td.lost, td.gained, td.remaining, td.lost div, td.gained div, td.remaining div")]
+        .filter((element) => element.childElementCount === 0);
+    const longest = Math.max(...amounts.map((element) => element.textContent?.length ?? 0));
+    monthsScroller.style.setProperty("--amount-length", String(longest));
     renderChart();
 }
 

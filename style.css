@@ -31,7 +31,7 @@ body {
 
 main,
 .chart {
-    max-width: 700px;
+    max-width: 800px;
     margin: 0 auto;
     padding: 24px;
     background: var(--panel);
@@ -106,8 +106,11 @@ label select {
 }
 
 table {
+    /* The first four columns; the three amounts share the rest, each with room for the longest one. */
+    --fixed-columns: 312px;
     width: 100%;
-    min-width: 580px;
+    min-width: calc(var(--fixed-columns) + 3 * (var(--amount-length) * 1ch + 10px));
+    font-size: 15px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
@@ -131,6 +134,18 @@ th {
 
 th:first-child {
     width: 36px;
+}
+
+th:nth-child(2) {
+    width: 82px;
+}
+
+th:nth-child(3) {
+    width: 94px;
+}
+
+th:nth-child(4) {
+    width: 100px;
 }
 
 td:first-child {
@@ -326,7 +341,8 @@ footer a:hover {
     }
 
     table {
-        min-width: 430px;
+        --fixed-columns: 209px;
+        font-size: 13px;
     }
 
     h1 {
