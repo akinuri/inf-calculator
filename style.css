@@ -263,6 +263,22 @@ button:disabled {
     height: 300px;
 }
 
+footer {
+    margin-top: 12px;
+    text-align: center;
+}
+
+footer a {
+    display: inline-block;
+    padding: 10px 16px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+footer a:hover {
+    color: var(--text);
+}
+
 @media (max-width: 420px) {
     body {
         padding-inline: 8px;
