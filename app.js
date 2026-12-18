@@ -10,8 +10,9 @@ const lostShareText = /** @type {HTMLElement} */ (document.getElementById("lost-
 const inflationText = /** @type {HTMLElement} */ (document.getElementById("inflation"));
 const monthsBody = /** @type {HTMLTableSectionElement} */ (document.getElementById("months"));
 const monthsScroller = /** @type {HTMLDivElement} */ (document.getElementById("months-scroller"));
-const addCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("add-count"));
+const actionCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("action-count"));
 const addMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("add-month"));
+const removeMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("remove-month"));
 
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const monthName = new Intl.DateTimeFormat(undefined, { month: "short" });
@@ -64,6 +65,7 @@ function renderMonths() {
         rows.push(row);
     }
     monthsBody.replaceChildren(...rows);
+    removeMonthButton.disabled = rows.length === 1;
     calculate();
 }
 
@@ -114,23 +116,38 @@ startInput.addEventListener("input", () => {
     // Half-typed years are out of range; wait for a complete one.
     if (startInput.validity.valid) {
         state.start = startInput.value;
+        if (state.end < state.start) {
+            state.end = state.start;
+        }
         renderMonths();
     }
 });
 
-addCountSelect.addEventListener("change", () => {
-    addMonthButton.textContent = addCountSelect.value === "1" ? "Add month" : "Add months";
+actionCountSelect.addEventListener("change", () => {
+    const noun = actionCountSelect.value === "1" ? "month" : "months";
+    addMonthButton.textContent = `Add ${noun}`;
+    removeMonthButton.textContent = `Remove ${noun}`;
 });
 
 addMonthButton.addEventListener("click", () => {
     const [year, month] = state.end.split("-").map(Number);
     const topRate = monthsBody.querySelector("input")?.value ?? "";
-    for (let i = 0; i < Number(addCountSelect.value); i++) {
+    for (let i = 0; i < Number(actionCountSelect.value); i++) {
         const next = new Date(year, month + i);
         state.end = toKey(next.getFullYear(), next.getMonth());
-        // Like the other rows, a new one takes the top rate.
-        state.rates[state.end] = topRate;
+        // A removed month comes back with its rate; a new one takes the top rate.
+        state.rates[state.end] ??= topRate;
     }
+    renderMonths();
+    monthsScroller.scrollTop = monthsScroller.scrollHeight;
+});
+
+removeMonthButton.addEventListener("click", () => {
+    const [year, month] = state.end.split("-").map(Number);
+    const last = new Date(year, month - 1 - Number(actionCountSelect.value));
+    const end = toKey(last.getFullYear(), last.getMonth());
+    // Always leaves the starting month.
+    state.end = end < state.start ? state.start : end;
     renderMonths();
     monthsScroller.scrollTop = monthsScroller.scrollHeight;
 });
@@ -144,6 +161,12 @@ monthsBody.addEventListener("input", (event) => {
         for (const other of [...inputs].slice(1)) {
             other.value = input.value;
             state.rates[other.dataset.month] = input.value;
+        }
+        // Removed months too, so they don't come back with an outdated rate.
+        for (const key of Object.keys(state.rates)) {
+            if (key > state.end) {
+                state.rates[key] = input.value;
+            }
         }
     }
     calculate();

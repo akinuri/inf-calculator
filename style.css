@@ -175,14 +175,14 @@ td input {
     font-size: 15px;
 }
 
-.add {
+.month-actions {
     display: grid;
-    grid-template-columns: 60px 1fr;
+    grid-template-columns: 60px 1fr 1fr;
     gap: 8px;
     margin-top: 12px;
 }
 
-.add select {
+.month-actions select {
     height: 36px;
     font-size: 15px;
 }
@@ -224,6 +224,11 @@ button:hover {
     border-color: var(--muted);
 }
 
+button:disabled {
+    border-color: var(--line);
+    opacity: 0.4;
+}
+
 @media (max-width: 420px) {
     body {
         padding-inline: 8px;
@@ -245,6 +250,11 @@ button:hover {
 
     th {
         vertical-align: bottom;
+    }
+
+    .month-actions button {
+        padding: 0;
+        font-size: 14px;
     }
 
     .fields {
