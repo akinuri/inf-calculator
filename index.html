@@ -12,6 +12,7 @@
     </script>
     <link rel="icon" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
+    <script src="vendor/chart.umd.min.js" defer></script>
     <script src="inflation-tr.js" defer></script>
     <script src="app.js" defer></script>
 </head>
@@ -65,5 +66,10 @@
             <button id="remove-month" type="button">Remove month</button>
         </div>
     </main>
+    <section class="chart">
+        <div class="plot">
+            <canvas id="chart" role="img" data-i18n-label="chart"></canvas>
+        </div>
+    </section>
 </body>
 </html>

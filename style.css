@@ -29,7 +29,8 @@ body {
     font: 16px/1.4 system-ui, sans-serif;
 }
 
-main {
+main,
+.chart {
     max-width: 520px;
     margin: 0 auto;
     padding: 24px;
@@ -251,12 +252,24 @@ button:disabled {
     border-color: var(--tint);
 }
 
+.chart {
+    max-width: 1100px;
+    margin-top: 24px;
+}
+
+/* Chart.js sizes the canvas to this box. */
+.plot {
+    position: relative;
+    height: 300px;
+}
+
 @media (max-width: 420px) {
     body {
         padding-inline: 8px;
     }
 
-    main {
+    main,
+    .chart {
         padding: 24px 12px;
     }
 

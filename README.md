@@ -6,6 +6,7 @@ See how much buying power your money loses to inflation, month by month.
 - The first month's rate is copied to the months below; change any of them after
 - Or fill in Turkey's official rates, from 2005 on
 - Add future months to see what's ahead
+- A chart of what's lost and what remains
 - ₺, $, €, £
 - English and Turkish, light and dark
 

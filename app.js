@@ -1,5 +1,10 @@
 "use strict";
 
+const CHART_COLORS = {
+    light: { lost: "#c9433a", remaining: "#2a78d6", text: "#5c6470", line: "#d5d9df" },
+    dark: { lost: "#d95a50", remaining: "#3987e5", text: "#a0a8b4", line: "#3d434d" },
+};
+
 const LANGUAGE_KEY = "inf-calculator-language";
 
 const TEXTS = {
@@ -15,6 +20,8 @@ const TEXTS = {
         remaining: "Remaining",
         actionCount: "Number of months",
         fill: "Fill in Turkey's official rates",
+        lostSoFar: "Lost so far",
+        chart: "Lost and remaining amount by month",
         confirmFill: "Replace the rates you entered with the official ones?",
         /** @param {number} n */
         months: (n) => (n === 1 ? "1 month" : `${n} months`),
@@ -35,6 +42,8 @@ const TEXTS = {
         remaining: "Kalan",
         actionCount: "Ay sayısı",
         fill: "Türkiye'nin resmî oranlarını doldur",
+        lostSoFar: "Toplam kayıp",
+        chart: "Aylara göre kayıp ve kalan tutar",
         confirmFill: "Girdiğiniz oranlar resmî oranlarla değiştirilsin mi?",
         /** @param {number} n */
         months: (n) => `${n} ay`,
@@ -56,6 +65,7 @@ const monthsScroller = /** @type {HTMLDivElement} */ (document.getElementById("m
 const actionCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("action-count"));
 const addMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("add-month"));
 const removeMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("remove-month"));
+const chartCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("chart"));
 const fillButton = /** @type {HTMLButtonElement} */ (document.getElementById("fill"));
 const languageButton = /** @type {HTMLButtonElement} */ (document.getElementById("language"));
 
@@ -163,17 +173,25 @@ function officialMonths() {
     return Object.keys(TURKEY_INFLATION).filter((key) => key >= state.start && key <= state.end);
 }
 
-/** The money stays the same while prices rise, so each month's loss is the drop in what it can buy. */
-function calculate() {
-    const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
-    const money = new Intl.NumberFormat(locale(), {
+/** @param {Intl.NumberFormatOptions} [options] */
+function moneyFormat(options) {
+    return new Intl.NumberFormat(locale(), {
         style: "currency",
         currency: state.currency,
         currencyDisplay: "narrowSymbol",
+        ...options,
     });
+}
+
+/** The money stays the same while prices rise, so each month's loss is the drop in what it can buy. */
+function calculate() {
+    const percent = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
+    const money = moneyFormat();
     const amount = Math.max(0, Number(state.amount));
     let worth = amount;
     let prices = 1;
+    /** @type {{ name: string, worth: number }[]} */
+    const months = [];
     for (const row of monthsBody.rows) {
         const input = /** @type {HTMLInputElement} */ (row.querySelector("input"));
         const rate = input.validity.valid ? Number(input.value) : 0;
@@ -182,12 +200,75 @@ function calculate() {
         row.cells[3].textContent = money.format(worth - next);
         row.cells[4].textContent = money.format(next);
         worth = next;
+        months.push({ name: row.cells[1].textContent ?? "", worth });
     }
     monthCountText.textContent = TEXTS[language].months(monthsBody.rows.length);
     totalText.textContent = money.format(amount - worth);
     remainingText.textContent = money.format(worth);
     lostShareText.textContent = percent.format(1 - 1 / prices);
     inflationText.textContent = percent.format(prices - 1);
+    renderChart(amount, months);
+}
+
+const chart = new Chart(chartCanvas, {
+    type: "bar",
+    data: {
+        labels: [],
+        datasets: [
+            { data: [], maxBarThickness: 40 },
+            { data: [], maxBarThickness: 40 },
+        ],
+    },
+    options: {
+        animation: false,
+        maintainAspectRatio: false,
+        // Point anywhere in a month's column to read it.
+        interaction: { mode: "index", intersect: false },
+        scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+                stacked: true,
+                ticks: {
+                    maxTicksLimit: 6,
+                    callback: (value) => moneyFormat({ notation: "compact", minimumFractionDigits: 0 }).format(Number(value)),
+                },
+            },
+        },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (item) => ` ${item.dataset.label}: ${moneyFormat().format(item.parsed.y)}`,
+                },
+            },
+        },
+    },
+});
+
+/**
+ * One column per month: what remains, with what's been lost so far on top.
+ * @param {number} amount
+ * @param {{ name: string, worth: number }[]} months worth: what's left after that month
+ */
+function renderChart(amount, months) {
+    const [remaining, lost] = chart.data.datasets;
+    chart.data.labels = months.map(({ name }) => name);
+    remaining.label = TEXTS[language].remaining;
+    remaining.data = months.map(({ worth }) => worth);
+    lost.label = TEXTS[language].lostSoFar;
+    lost.data = months.map(({ worth }) => amount - worth);
+    colorChart();
+}
+
+function colorChart() {
+    const colors = CHART_COLORS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
+    const [remaining, lost] = chart.data.datasets;
+    remaining.backgroundColor = colors.remaining;
+    lost.backgroundColor = colors.lost;
+    chart.options.color = colors.text;
+    chart.options.scales.x.ticks.color = colors.text;
+    chart.options.scales.y.ticks.color = colors.text;
+    chart.options.scales.y.grid.color = colors.line;
+    chart.update();
 }
 
 amountInput.value = state.amount;
@@ -304,6 +385,7 @@ themeButton.addEventListener("click", () => {
     const dark = root.dataset.theme !== "dark";
     root.dataset.theme = dark ? "dark" : "light";
     themeButton.setAttribute("aria-pressed", String(dark));
+    colorChart();
     try {
         localStorage.setItem("inf-calculator-theme", root.dataset.theme);
     } catch {
