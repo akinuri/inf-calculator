@@ -6,6 +6,7 @@
     --muted: light-dark(#5c6470, #a0a8b4);
     --line: light-dark(#d5d9df, #3d434d);
     --loss: light-dark(#b3372f, #f08c84);
+    --gain: light-dark(#2b7a4b, #7cc798);
 }
 
 :root[data-theme="dark"] {
@@ -225,8 +226,24 @@ button:hover {
 }
 
 button:disabled {
-    border-color: var(--line);
     opacity: 0.4;
+}
+
+#add-month {
+    --tint: var(--gain);
+}
+
+#remove-month {
+    --tint: var(--loss);
+}
+
+.month-actions button {
+    border-color: color-mix(in srgb, var(--tint) 35%, var(--panel));
+    background: color-mix(in srgb, var(--tint) 12%, var(--panel));
+}
+
+.month-actions button:enabled:hover {
+    border-color: var(--tint);
 }
 
 @media (max-width: 420px) {
