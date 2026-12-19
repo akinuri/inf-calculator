@@ -1,5 +1,8 @@
 "use strict";
 
+/** Narrowest a month gets in the chart, in pixels. With more months than fit, the chart scrolls. */
+const MIN_MONTH_WIDTH = 72;
+
 const CHART_COLORS = {
     light: { rest: "#2a78d6", gained: "#3aa655", spent: "#8e5bd0", lost: "#b3372f", text: "#5c6470", line: "#d5d9df" },
     dark: { rest: "#3987e5", gained: "#45b565", spent: "#8e5bd0", lost: "#d04f45", text: "#a0a8b4", line: "#3d434d" },
@@ -84,6 +87,8 @@ const monthsScroller = /** @type {HTMLDivElement} */ (document.getElementById("m
 const actionCountSelect = /** @type {HTMLSelectElement} */ (document.getElementById("action-count"));
 const addMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("add-month"));
 const removeMonthButton = /** @type {HTMLButtonElement} */ (document.getElementById("remove-month"));
+const chartScroller = /** @type {HTMLDivElement} */ (document.getElementById("chart-scroller"));
+const chartTrack = /** @type {HTMLDivElement} */ (document.getElementById("chart-track"));
 const chartCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById("chart"));
 const fillButton = /** @type {HTMLButtonElement} */ (document.getElementById("fill"));
 const languageButton = /** @type {HTMLButtonElement} */ (document.getElementById("language"));
@@ -369,6 +374,8 @@ const chart = new Chart(chartCanvas, {
     options: {
         animation: false,
         maintainAspectRatio: false,
+        // The new size is only known after this.
+        onResize: () => requestAnimationFrame(scrollChart),
         interaction: { mode: "month", intersect: false },
         elements: {
             line: { borderWidth: 0 },
@@ -380,7 +387,12 @@ const chart = new Chart(chartCanvas, {
                 min: 0,
                 // Lines between the months, over the areas.
                 grid: { z: 1 },
+                // Otherwise the plot changes width with the last label in view.
+                afterFit: (scale) => {
+                    scale.paddingRight = 0;
+                },
                 ticks: {
+                    includeBounds: false,
                     stepSize: 1,
                     maxTicksLimit: 1000,
                     maxRotation: 0,
@@ -443,8 +455,21 @@ function renderChart() {
     const low = Math.min(...rest.data.map(({ y }) => y));
     const high = Math.max(...lost.data.map(({ y }) => y));
     chart.options.scales.y.suggestedMin = high > low ? Math.max(0, low - (high - low) / 2) : 0;
-    chart.options.scales.x.max = chartMonths.length;
+    // Chart.js only looks at the months in view; this keeps the scale still while scrolling.
+    chart.options.scales.y.suggestedMax = high;
     colorChart();
+    scrollChart();
+}
+
+/** Shows the months at the scroll position. Only they move, so the amounts and the legend stay in view. */
+function scrollChart() {
+    const visible = Math.min(chartMonths.length, chart.chartArea.width / MIN_MONTH_WIDTH);
+    const hidden = chartMonths.length - visible;
+    chartTrack.style.width = `calc(100% + ${hidden * MIN_MONTH_WIDTH}px)`;
+    const first = Math.min(hidden, chartScroller.scrollLeft / MIN_MONTH_WIDTH);
+    chart.options.scales.x.min = first;
+    chart.options.scales.x.max = first + visible;
+    chart.update();
 }
 
 function colorChart() {
@@ -461,6 +486,8 @@ function colorChart() {
     chart.options.scales.y.grid.color = colors.line;
     chart.update();
 }
+
+chartScroller.addEventListener("scroll", scrollChart);
 
 currencySelect.value = state.currency;
 startInput.max = toKey(now.getFullYear(), now.getMonth());

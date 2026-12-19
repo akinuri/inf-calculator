@@ -301,9 +301,20 @@ button:disabled {
     margin-top: 24px;
 }
 
-/* Chart.js sizes the canvas to this box. */
+#chart-scroller {
+    /* Leaves room for the scrollbar, so the card keeps its height. */
+    height: 312px;
+    margin-bottom: -12px;
+    container-type: inline-size;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+}
+
+/* Chart.js sizes the canvas to this box. It stays in view while the track scrolls; the script moves the months. */
 .plot {
-    position: relative;
+    position: sticky;
+    left: 0;
+    width: 100cqw;
     height: 300px;
 }
 
